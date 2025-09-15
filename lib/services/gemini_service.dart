@@ -7,7 +7,7 @@ import '../models/product.dart';
 
 class GeminiService {
   static const String _baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
-  static const String _apiKey = 'AIzaSyBkKJU-B-MYpqKl8sPIDhyFetV_YJ4N0p0'; // Replace with actual API key
+  static const String _apiKey = ''; // Replace with actual API key
   
   final DatabaseHelper _databaseHelper = DatabaseHelper();
 
