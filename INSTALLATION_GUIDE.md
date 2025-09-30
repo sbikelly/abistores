@@ -6,10 +6,11 @@ Your AbiStores app has been successfully built! Here are the generated APK files
 
 ### 📍 Location: `build\app\outputs\flutter-apk\`
 
-1. **`app-release.apk`** (23.5 MB) - **RECOMMENDED FOR INSTALLATION**
+1. **`app-release.apk`** (26.1 MB) - **RECOMMENDED FOR INSTALLATION**
    - Optimized for production
-   - Smaller file size
-   - Better performance
+   - Properly signed with release keystore
+   - Better performance and security
+   - No "unsafe app" warnings
    - Use this for actual device installation
 
 2. **`app-debug.apk`** (93 MB) - For development/testing
@@ -88,6 +89,21 @@ The app requests the following permissions:
 - **Camera** - For product image capture
 - **Storage** - For image file access
 - **Network State** - For connectivity checks
+
+## 🔐 Security & Signing
+
+### **Release APK Security**
+- ✅ **Properly Signed**: Uses release keystore for secure signing
+- ✅ **No "Unsafe App" Warnings**: Properly signed APK won't trigger security warnings
+- ✅ **Production Ready**: Optimized for production deployment
+- ✅ **Secure Storage**: API keys stored securely using encrypted storage
+
+### **Keystore Information**
+- **Keystore**: `android/app/app-release-key.keystore`
+- **Alias**: `abistores-key`
+- **Validity**: 10,000 days (27+ years)
+- **Algorithm**: RSA 2048-bit
+- **Certificate**: Self-signed for development/testing
 
 ## 🎯 App Information
 
