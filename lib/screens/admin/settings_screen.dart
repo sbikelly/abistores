@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../models/admin_user.dart';
-import '../../services/admin_auth_service.dart';
+import '../../services/api_key_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,29 +10,14 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _adminAuthService = AdminAuthService();
-  AdminUser? _currentAdmin;
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCurrentAdmin();
-  }
-
-  Future<void> _loadCurrentAdmin() async {
-    try {
-      final admin = await _adminAuthService.getCurrentAdmin();
-      setState(() {
-        _currentAdmin = admin;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
+  final _formKey = GlobalKey<FormState>();
+  final _apiKeyController = TextEditingController();
+  
+  bool _isLoading = false;
+  bool _isValidating = false;
+  bool _obscureApiKey = true;
+  ApiKeyStatus? _currentStatus;
+  String? _maskedApiKey;
 
   @override
   Widget build(BuildContext context) {
@@ -49,90 +33,272 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Admin Profile Section
-                  _buildSection(
-                    'Admin Profile',
-                    [
-                      _buildProfileCard(),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
+                  // API Key Section
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.key,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Gemini API Key',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          
+                          // Current API Key Status
+                          if (_maskedApiKey != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.grey[100],
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.grey[300]!),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Current API Key:',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.grey[700],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _maskedApiKey!,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  if (_currentStatus != null) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          _currentStatus!.isValid
+                                              ? Icons.check_circle
+                                              : _currentStatus!.isInvalid
+                                                  ? Icons.error
+                                                  : Icons.help_outline,
+                                          color: _currentStatus!.isValid
+                                              ? Colors.green
+                                              : _currentStatus!.isInvalid
+                                                  ? Colors.red
+                                                  : Colors.orange,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Status: ${_currentStatus!.statusText}',
+                                          style: TextStyle(
+                                            color: _currentStatus!.isValid
+                                                ? Colors.green
+                                                : _currentStatus!.isInvalid
+                                                    ? Colors.red
+                                                    : Colors.orange,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (_currentStatus!.lastValidation != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Last tested: ${_formatDateTime(_currentStatus!.lastValidation!)}',
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
 
-                  // App Settings Section
-                  _buildSection(
-                    'App Settings',
-                    [
-                      _buildSettingsTile(
-                        'Notifications',
-                        'Manage notification preferences',
-                        Icons.notifications,
-                        () => _showComingSoon(),
+                          // API Key Input Form
+                          Form(
+                            key: _formKey,
+                            child: Column(
+                              children: [
+                                TextFormField(
+                                  controller: _apiKeyController,
+                                  obscureText: _obscureApiKey,
+                                  decoration: InputDecoration(
+                                    labelText: 'New API Key',
+                                    hintText: 'Enter your Gemini API key',
+                                    prefixIcon: const Icon(Icons.vpn_key),
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscureApiKey
+                                            ? Icons.visibility
+                                            : Icons.visibility_off,
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          _obscureApiKey = !_obscureApiKey;
+                                        });
+                                      },
+                                    ),
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return 'Please enter an API key';
+                                    }
+                                    if (!value.trim().startsWith('AIza') || value.trim().length < 35) {
+                                      return 'Invalid API key format. Gemini API keys should start with "AIza" and be at least 35 characters long.';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+                                
+                                // Action Buttons
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton.icon(
+                                        onPressed: _isValidating ? null : _validateApiKey,
+                                        icon: _isValidating
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : const Icon(Icons.check_circle),
+                                        label: Text(_isValidating ? 'Validating...' : 'Validate'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.blue,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: ElevatedButton.icon(
+                                        onPressed: _isLoading ? null : _saveApiKey,
+                                        icon: _isLoading
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : const Icon(Icons.save),
+                                        label: Text(_isLoading ? 'Saving...' : 'Save'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: _isValidating ? null : _testCurrentApiKey,
+                                        icon: _isValidating
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : const Icon(Icons.play_arrow),
+                                        label: Text(_isValidating ? 'Testing...' : 'Test Current'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: _isLoading ? null : _clearApiKey,
+                                        icon: const Icon(Icons.clear),
+                                        label: const Text('Clear'),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: Colors.red,
+                                          side: const BorderSide(color: Colors.red),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      _buildSettingsTile(
-                        'Theme',
-                        'Change app appearance',
-                        Icons.palette,
-                        () => _showComingSoon(),
-                      ),
-                      _buildSettingsTile(
-                        'Language',
-                        'Select app language',
-                        Icons.language,
-                        () => _showComingSoon(),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 24),
-
-                  // System Section
-                  _buildSection(
-                    'System',
-                    [
-                      _buildSettingsTile(
-                        'Database',
-                        'Manage database settings',
-                        Icons.storage,
-                        () => _showDatabaseSettings(),
+                  
+                  const SizedBox(height: 16),
+                  
+                  // Help Section
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.help_outline,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'How to get a Gemini API Key',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            '1. Go to Google AI Studio (https://makersuite.google.com/app/apikey)\n'
+                            '2. Sign in with your Google account\n'
+                            '3. Click "Create API Key"\n'
+                            '4. Copy the generated API key\n'
+                            '5. Paste it in the field above and click "Save"',
+                            style: TextStyle(height: 1.5),
+                          ),
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.amber[50],
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.amber[200]!),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.warning, color: Colors.amber[700]),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Keep your API key secure and never share it publicly. '
+                                    'The key is stored securely on your device.',
+                                    style: TextStyle(color: Colors.amber[700]),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      _buildSettingsTile(
-                        'Backup',
-                        'Create and restore backups',
-                        Icons.backup,
-                        () => _showComingSoon(),
-                      ),
-                      _buildSettingsTile(
-                        'Cache',
-                        'Clear app cache',
-                        Icons.clear_all,
-                        () => _clearCache(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // About Section
-                  _buildSection(
-                    'About',
-                    [
-                      _buildSettingsTile(
-                        'App Version',
-                        'Version 1.0.0',
-                        Icons.info,
-                        null,
-                      ),
-                      _buildSettingsTile(
-                        'Help & Support',
-                        'Get help and contact support',
-                        Icons.help,
-                        () => _showComingSoon(),
-                      ),
-                      _buildSettingsTile(
-                        'Privacy Policy',
-                        'View privacy policy',
-                        Icons.privacy_tip,
-                        () => _showComingSoon(),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -140,148 +306,181 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSection(String title, List<Widget> children) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Column(children: children),
-        ),
-      ],
-    );
+  @override
+  void dispose() {
+    _apiKeyController.dispose();
+    super.dispose();
   }
 
-  Widget _buildProfileCard() {
-    if (_currentAdmin == null) {
-      return const ListTile(
-        leading: Icon(Icons.error),
-        title: Text('Unable to load admin profile'),
-      );
-    }
-
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        child: Text(
-          _currentAdmin!.username[0].toUpperCase(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      title: Text(_currentAdmin!.username),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_currentAdmin!.email),
-          Text('Role: ${_currentAdmin!.role.toUpperCase()}'),
-          Text('Last login: ${_formatDate(_currentAdmin!.lastLogin)}'),
-        ],
-      ),
-      trailing: IconButton(
-        icon: const Icon(Icons.edit),
-        onPressed: () => _showComingSoon(),
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrentApiKey();
   }
 
-  Widget _buildSettingsTile(
-    String title,
-    String subtitle,
-    IconData icon,
-    VoidCallback? onTap,
-  ) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: onTap != null ? const Icon(Icons.chevron_right) : null,
-      onTap: onTap,
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
-  }
-
-  void _showComingSoon() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('This feature is coming soon!'),
-        backgroundColor: Colors.blue,
-      ),
-    );
-  }
-
-  void _showDatabaseSettings() {
-    showDialog(
+  Future<void> _clearApiKey() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Database Settings'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Database Type: SQLite (Mobile) / SharedPreferences (Web)'),
-            SizedBox(height: 8),
-            Text('Status: Connected'),
-            SizedBox(height: 8),
-            Text('Size: ~2.5 MB'),
-            SizedBox(height: 8),
-            Text('Last Backup: Never'),
-          ],
+        title: const Text('Clear API Key'),
+        content: const Text(
+          'Are you sure you want to clear the current API key? '
+          'This will revert to the default key and may affect chatbot functionality.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _showComingSoon();
-            },
-            child: const Text('Backup Now'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _clearCache() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear Cache'),
-        content: const Text('Are you sure you want to clear the app cache? This will remove temporary data but won\'t affect your products or settings.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Cache cleared successfully!'),
-                  backgroundColor: Colors.green,
-                ),
-              );
-            },
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Clear'),
           ),
         ],
       ),
     );
+
+    if (confirmed == true) {
+      setState(() {
+        _isLoading = true;
+      });
+
+      try {
+        await ApiKeyService.clearApiKey();
+        _showSuccessSnackBar('API key cleared successfully');
+        await _loadCurrentApiKey();
+      } catch (e) {
+        _showErrorSnackBar('Error clearing API key: $e');
+      } finally {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  String _formatDateTime(DateTime dateTime) {
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} at ${dateTime.hour}:${dateTime.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadCurrentApiKey() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final maskedKey = await ApiKeyService.getMaskedApiKey();
+      final status = await ApiKeyService.getApiKeyStatus();
+      
+      setState(() {
+        _maskedApiKey = maskedKey;
+        _currentStatus = status;
+      });
+    } catch (e) {
+      _showErrorSnackBar('Error loading API key: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _saveApiKey() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final success = await ApiKeyService.saveApiKey(_apiKeyController.text);
+      
+      if (success) {
+        _showSuccessSnackBar('API key saved successfully');
+        await _loadCurrentApiKey();
+        _apiKeyController.clear();
+      } else {
+        _showErrorSnackBar('Failed to save API key. Please check the format.');
+      }
+    } catch (e) {
+      _showErrorSnackBar('Error saving API key: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
+  void _showSuccessSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<void> _testCurrentApiKey() async {
+    setState(() {
+      _isValidating = true;
+    });
+
+    try {
+      final currentKey = await ApiKeyService.getApiKey();
+      final result = await ApiKeyService.validateApiKey(currentKey);
+      
+      if (result.isValid) {
+        _showSuccessSnackBar('Current API key is working correctly');
+        await _loadCurrentApiKey(); // Refresh status
+      } else {
+        _showErrorSnackBar(result.error ?? 'Current API key is not working');
+        await _loadCurrentApiKey(); // Refresh status
+      }
+    } catch (e) {
+      _showErrorSnackBar('Error testing API key: $e');
+    } finally {
+      setState(() {
+        _isValidating = false;
+      });
+    }
+  }
+
+  Future<void> _validateApiKey() async {
+    if (_apiKeyController.text.trim().isEmpty) {
+      _showErrorSnackBar('Please enter an API key to validate');
+      return;
+    }
+
+    setState(() {
+      _isValidating = true;
+    });
+
+    try {
+      final result = await ApiKeyService.validateApiKey(_apiKeyController.text);
+      
+      if (result.isValid) {
+        _showSuccessSnackBar(result.message ?? 'API key is valid');
+      } else {
+        _showErrorSnackBar(result.error ?? 'API key validation failed');
+      }
+    } catch (e) {
+      _showErrorSnackBar('Error validating API key: $e');
+    } finally {
+      setState(() {
+        _isValidating = false;
+      });
+    }
   }
 }

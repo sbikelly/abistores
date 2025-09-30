@@ -62,13 +62,40 @@ class ChatBubble extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    message.text,
-                    style: TextStyle(
-                      color: message.isUser ? Colors.white : Colors.black87,
-                      fontSize: 16,
+                  if (message.isLoading) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.grey[600]!,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Abi is thinking...',
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 14,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ] else ...[
+                    Text(
+                      message.text,
+                      style: TextStyle(
+                        color: message.isUser ? Colors.white : Colors.black87,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     _formatTime(message.timestamp),
@@ -120,11 +147,13 @@ class ChatMessage {
   final String text;
   final bool isUser;
   final DateTime timestamp;
+  final bool isLoading;
 
   ChatMessage({
     required this.text,
     required this.isUser,
     required this.timestamp,
+    this.isLoading = false,
   });
 }
 
@@ -146,8 +175,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             onPressed: () {
               setState(() {
                 _messages.clear();
-                _addWelcomeMessage();
               });
+              _generateWelcomeMessage();
             },
           ),
         ],
@@ -257,10 +286,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   @override
   void initState() {
     super.initState();
-    _addWelcomeMessage();
+    _generateWelcomeMessage();
   }
 
-  void _addWelcomeMessage() {
+  void _addFallbackWelcomeMessage() {
     _messages.add(
       ChatMessage(
         text: 'Hi there! I\'m Abi, your AI assistant for AbiStores. I can help you with product questions, order tracking, technical issues, and more. How can I assist you today?',
@@ -268,6 +297,42 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         timestamp: DateTime.now(),
       ),
     );
+    setState(() {});
+  }
+
+  Future<void> _generateWelcomeMessage() async {
+    try {
+      // Show loading indicator
+      _messages.add(
+        ChatMessage(
+          text: '',
+          isUser: false,
+          timestamp: DateTime.now(),
+          isLoading: true,
+        ),
+      );
+
+      // Generate personalized welcome message from AI
+      final welcomeMessage = await context.read<ProductProvider>().generateWelcomeMessage();
+      
+      // Remove loading message
+      _messages.removeLast();
+      
+      // Add the AI-generated welcome message
+      _messages.add(
+        ChatMessage(
+          text: welcomeMessage,
+          isUser: false,
+          timestamp: DateTime.now(),
+        ),
+      );
+      
+      setState(() {});
+    } catch (e) {
+      // Fallback to default message if AI generation fails
+      _messages.removeLast();
+      _addFallbackWelcomeMessage();
+    }
   }
 
   void _scrollToBottom() {

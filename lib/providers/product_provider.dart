@@ -37,6 +37,21 @@ class ProductProvider with ChangeNotifier {
     _applyFilters();
   }
 
+  // Generate personalized welcome message from AI
+  Future<String> generateWelcomeMessage() async {
+    try {
+      print('📱 ProductProvider: Generating AI welcome message');
+      final response = await _geminiService.generateWelcomeMessage();
+      print('📱 ProductProvider: Generated welcome message: $response');
+      return response;
+    } catch (e, stackTrace) {
+      print('💥 ProductProvider Welcome Error: $e');
+      print('📚 ProductProvider Stack trace: $stackTrace');
+      // Return a fallback message if AI generation fails
+      return 'Hi there! I\'m Abi, your AI assistant for AbiStores. I can help you with product questions, order tracking, technical issues, and more. How can I assist you today?';
+    }
+  }
+
   // Get product by ID
   Future<Product?> getProductById(int id) async {
     try {

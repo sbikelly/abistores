@@ -73,6 +73,8 @@ flutter install --device-id=DEVICE_ID
 - Dynamic category loading
 - Cross-platform compatibility
 - AI-powered chatbot support
+- Dynamic AI-generated welcome messages
+- Intelligent conversation handling
 
 ✅ **Database Support**
 - SQLite for mobile devices

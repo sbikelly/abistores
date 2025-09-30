@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../models/admin_user.dart';
 import '../../services/admin_auth_service.dart';
+import '../product_catalog_screen.dart';
 import 'admin_login_screen.dart';
 import 'admin_order_management_screen.dart';
 import 'analytics_screen.dart';
 import 'category_management_screen.dart';
 import 'product_management_screen.dart';
+import 'settings_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final AdminUser admin;
@@ -33,6 +35,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title: const Text('Admin Dashboard'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.store),
+            tooltip: 'View Customer App',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ProductCatalogScreen(),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.notifications),
             onPressed: () {
@@ -72,6 +86,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.analytics),
             label: 'Analytics',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: 'Settings',
           ),
         ],
       ),
@@ -217,6 +235,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       const ProductManagementScreen(),
       const CategoryManagementScreen(),
       const AnalyticsScreen(),
+      const SettingsScreen(),
     ]);
   }
 

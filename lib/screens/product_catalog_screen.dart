@@ -204,12 +204,12 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.chat),
+            icon: const Icon(Icons.admin_panel_settings),
             onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ChatbotScreen(),
+                  builder: (context) => const AdminLoginScreen(),
                 ),
               );
             },
@@ -375,12 +375,12 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => const AdminLoginScreen(),
+              builder: (context) => const ChatbotScreen(),
             ),
           );
         },
-        tooltip: 'Admin Login',
-        child: const Icon(Icons.admin_panel_settings),
+        tooltip: 'Chatbot',
+        child: const Icon(Icons.chat),
       ),
     );
   }
