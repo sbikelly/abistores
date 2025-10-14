@@ -121,6 +121,182 @@ dependencies:
    ```bash
    flutter install
    ```
+## 🗺️ App Flow Chart
+
+```mermaid
+flowchart TD
+    A[User Opens App] --> B{Online?}
+    B -->|Yes| C[Fetch Products from Hive + Sync API]
+    B -->|No| D[Load from Hive Offline]
+    C --> E[Browse/Search Products]
+    D --> E
+    E --> F[View Product Details]
+    F --> G[Add to Cart]
+    G --> H[Update Cart in Hive]
+    H --> I[Proceed to Checkout]
+    I --> J[Calculate Total + Tax/Shipping]
+    J --> K[Simulate Payment]
+    K --> L[Order Confirmation]
+    
+    E --> M[Open Chat Support]
+    M --> N[Send Query to Dialogflow]
+    N --> O{Response Generated?}
+    O -->|Yes| P[Display AI Response + Suggestions]
+    O -->|No| Q[Fallback Local Response]
+    P --> R[Update Chat History in Hive]
+    Q --> R
+    
+    S[Admin Login] --> T[Access Dashboard]
+    T --> U[View Analytics/Products]
+    U --> V[Add/Edit Product]
+    V --> W[Save to Hive]
+    
+    style A fill:#e1f5fe
+    style S fill:#f3e5f5
+    style L fill:#e8f5e8
+```
+
+_This flowchart visualizes the core app flows for both customers and admins, highlighting online/offline product access, AI-enhanced chat support, cart/order management, and admin dashboard features._
+
+<br/>
+
+## 🧭 Use-Case Diagram
+
+```mermaid
+graph LR
+    Customer --> BrowseProducts[Browse Products]
+    Customer --> ViewDetails[View Product Details]
+    Customer --> AddToCart[Add to Cart]
+    Customer --> Checkout[Checkout]
+    Customer --> ChatSupport[AI Chat Support]
+    
+    Admin --> ManageProducts[Manage Products]
+    Admin --> ViewAnalytics[View Analytics]
+    Admin --> AddCategory[Add Category]
+    
+    ChatSupport --> RecommendProducts[Recommend Products]
+    AddToCart --> UpdateCart[Update Cart]
+    
+    classDef actor fill:#ffebee
+    classDef usecase fill:#e3f2fd
+    class Customer,Admin actor
+    class BrowseProducts,ViewDetails,AddToCart,Checkout,ChatSupport,RecommendProducts,UpdateCart,ManageProducts,ViewAnalytics,AddCategory usecase
+```
+
+<br/>
+
+## 🏗️ Class Diagram
+
+```mermaid
+classDiagram
+    class Product {
+        -id: String
+        -name: String
+        -description: String
+        -price: double
+        -stock: int
+        -category: String
+        -imageUrl: String
+        +getDetails(): Map<String, dynamic>
+        +updateStock(quantity: int): void
+    }
+    
+    class CartItem {
+        -product: Product
+        -quantity: int
+        +getSubtotal(): double
+        +increment(): void
+        +decrement(): void
+    }
+    
+    class ShoppingCart {
+        -items: List<CartItem>
+        -subtotal: double
+        +addItem(item: CartItem): void
+        +removeItem(id: String): void
+        +calculateTotal(taxRate: double): double
+    }
+    
+    class UserSession {
+        -userId: String
+        -cart: ShoppingCart
+        -chatHistory: List<ChatMessage>
+        +saveToHive(): void
+        +loadFromHive(): void
+    }
+    
+    class ChatMessage {
+        -text: String
+        -isFromUser: bool
+        -timestamp: DateTime
+        +toJson(): Map<String, dynamic>
+    }
+    
+    class AIIntent {
+        -intentName: String
+        -confidence: double
+        +processQuery(query: String): String
+        +generateResponse(): String
+    }
+    
+    UserSession ||--o{ ShoppingCart : contains
+    ShoppingCart ||--o{ CartItem : has
+    CartItem }o--|| Product : references
+    UserSession ||--o{ ChatMessage : stores
+    AIIntent --> ChatMessage : processes
+```
+
+<br/>
+
+## 🕓 Sequence Diagrams
+
+### Add to Cart Scenario
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant UI as Flutter UI
+    participant BL as Business Logic
+    participant DL as Hive Data Layer
+
+    U->>UI: Tap Add to Cart on Product
+    UI->>BL: addItem(productId, quantity)
+    BL->>DL: Load Cart from Box
+    DL-->>BL: Cart Data
+    BL->>BL: Create/Update CartItem
+    BL->>DL: Save Updated Cart
+    DL-->>BL: Confirmation
+    BL-->>UI: Updated Cart State
+    UI-->>U: Refresh Cart UI (Subtotal Updated)
+```
+
+### AI Chat Query Scenario
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant UI as Chat UI
+    participant BL as Business Logic
+    participant AI as Dialogflow API
+    participant DL as Hive Data Layer
+
+    U->>UI: Send Message ("Suggest a book")
+    UI->>BL: processQuery(text)
+    BL->>DL: Load Chat History
+    DL-->>BL: History
+    BL->>AI: Send Intent Request (with context)
+    alt Online
+        AI-->>BL: Response JSON (e.g., "The Great Gatsby")
+        BL->>DL: Append Response to History
+    else Offline
+        BL->>BL: Local Fallback Response
+        BL->>DL: Queue Message
+    end
+    BL-->>UI: Display Response
+    UI-->>U: Show Suggestion + Add to Cart Option
+```
+
+
 
 ## 📱 App Structure
 
