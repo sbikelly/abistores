@@ -189,61 +189,61 @@ graph LR
 
 ```mermaid
 classDiagram
+    Product "1" <.. "many" CartItem : referenced by
+    CartItem "many" *-- "1" ShoppingCart : contained in
+    ShoppingCart "1" *-- "1" UserSession : belongs to
+    UserSession "1" o-- "many" ChatMessage : has history
+    AIIntent <.. ChatMessage : processes
+
     class Product {
-        -id: String
-        -name: String
-        -description: String
-        -price: double
-        -stock: int
-        -category: String
-        -imageUrl: String
-        +getDetails(): Map<String, dynamic>
-        +updateStock(quantity: int): void
+        - id: String
+        - name: String
+        - description: String
+        - price: double
+        - stock: int
+        - category: String
+        - imageUrl: String
+        + getDetails(): Map<String, dynamic>
+        + updateStock(quantity: int): void
     }
-    
+
     class CartItem {
-        -product: Product
-        -quantity: int
-        +getSubtotal(): double
-        +increment(): void
-        +decrement(): void
+        - product: Product
+        - quantity: int
+        + getSubtotal(): double
+        + increment(): void
+        + decrement(): void
     }
-    
+
     class ShoppingCart {
-        -items: List<CartItem>
-        -subtotal: double
-        +addItem(item: CartItem): void
-        +removeItem(id: String): void
-        +calculateTotal(taxRate: double): double
+        - items: List<CartItem>
+        - subtotal: double
+        + addItem(item: CartItem): void
+        + removeItem(id: String): void
+        + calculateTotal(taxRate: double): double
     }
-    
+
     class UserSession {
-        -userId: String
-        -cart: ShoppingCart
-        -chatHistory: List<ChatMessage>
-        +saveToHive(): void
-        +loadFromHive(): void
+        - userId: String
+        - cart: ShoppingCart
+        - chatHistory: List<ChatMessage>
+        + saveToHive(): void
+        + loadFromHive(): void
     }
-    
+
     class ChatMessage {
-        -text: String
-        -isFromUser: bool
-        -timestamp: DateTime
-        +toJson(): Map<String, dynamic>
+        - text: String
+        - isFromUser: bool
+        - timestamp: DateTime
+        + toJson(): Map<String, dynamic>
     }
-    
+
     class AIIntent {
-        -intentName: String
-        -confidence: double
-        +processQuery(query: String): String
-        +generateResponse(): String
+        - intentName: String
+        - confidence: double
+        + processQuery(query: String): String
+        + generateResponse(): String
     }
-    
-    UserSession ||--o{ ShoppingCart : contains
-    ShoppingCart ||--o{ CartItem : has
-    CartItem }o--|| Product : references
-    UserSession ||--o{ ChatMessage : stores
-    AIIntent --> ChatMessage : processes
 ```
 
 <br/>
